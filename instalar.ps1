@@ -9,8 +9,9 @@
 #
 # O que faz: baixa SHA256SUMS e SHA256SUMS.minisig da release, confere a
 # assinatura Ed25519 (minisign) com a chave publica embutida abaixo, baixa o
-# instalador lastro-<versao>-windows-x86_64-setup.exe, confere o SHA-256, roda
-# o instalador (por usuario, sem administrador) e poe a pasta do Lastro no PATH
+# instalador do Lastro (Lastro-Alpha-<NN>-windows-x86_64-setup.exe, o do lastro.iss;
+# nunca o Lastro-V2-...-setup.exe da versao ponte), confere o SHA-256, roda o
+# instalador (por usuario, sem administrador) e poe a pasta do Lastro no PATH
 # do usuario. Rodar de novo atualiza. -Desinstalar remove o programa; a pasta de
 # dados (%APPDATA%\Lastro, catalogos, relatorios) nunca e' apagada.
 #
@@ -19,7 +20,8 @@
 # abaixo antes de usar.
 #
 # Variaveis para testes e espelhos: LASTRO_RELEASES_URL (https://, file:// ou
-# pasta; pacotes em <base>/v<versao>/, ultima versao em <base>/latest.txt),
+# pasta; pacotes em <base>/v<versao>/, ultima versao em <base>/latest-alpha.txt,
+# ou latest.txt se nao houver),
 # LASTRO_CHAVE_PUB (outra chave publica, so' para testes).
 
 [CmdletBinding()]
@@ -40,18 +42,20 @@ function Invoke-LastroInstalador {
     $ChavePub = 'RWQ1qQNouTcGMygbgOiz4Aj/zyqbYsAAAJLXUE5M5afWrHOZhi+VUlrQ'
     if ($env:LASTRO_CHAVE_PUB) { $ChavePub = $env:LASTRO_CHAVE_PUB }
     $Repo = 'opoeta/lastro-releases'
-    $AppId = '{6F0B4E52-3B6A-4E0B-9C57-5A1D7C2E91A4}_is1'
+    # o AppId do lastro.iss (o mesmo da antiga V2: a troca de nome reaproveita a instalacao)
+    $AppId = '{B3C2D1E0-7A44-4F2E-9D61-2E8F5A0C7B19}_is1'
     # minisign oficial para Windows, com hash fixado (conferido com a chave do autor)
     $MinisignUrl = 'https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip'
     $MinisignSha = '37b600344e20c19314b2e82813db2bfdcc408b77b876f7727889dbd46d539479'
     if ($env:LASTRO_MINISIGN_ZIP_URL) { $MinisignUrl = $env:LASTRO_MINISIGN_ZIP_URL }
 
+    # o app (canal Alpha) le latest-alpha.txt; latest.txt so' existe com versao estavel
     if ($env:LASTRO_RELEASES_URL) {
         $Base = $env:LASTRO_RELEASES_URL.TrimEnd('/', '\')
-        $UrlLatest = "$Base/latest.txt"
+        $UrlsLatest = @("$Base/latest-alpha.txt", "$Base/latest.txt")
     } else {
         $Base = "https://github.com/$Repo/releases/download"
-        $UrlLatest = "https://raw.githubusercontent.com/$Repo/main/latest.txt"
+        $UrlsLatest = @("https://raw.githubusercontent.com/$Repo/main/latest-alpha.txt", "https://raw.githubusercontent.com/$Repo/main/latest.txt")
     }
     $UrlApi = "https://api.github.com/repos/$Repo/releases/latest"
 
@@ -136,11 +140,17 @@ function Invoke-LastroInstalador {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         if (-not $Versao) {
-            try {
-                Baixar $UrlLatest (Join-Path $tmp 'latest.txt')
-                $Versao = (Get-Content -Raw -LiteralPath (Join-Path $tmp 'latest.txt')).Trim()
-            } catch {
-                if ($env:LASTRO_RELEASES_URL) { throw "nao consegui ler $UrlLatest; use -Versao" }
+            foreach ($u in $UrlsLatest) {
+                try {
+                    $f = Join-Path $tmp 'latest.txt'
+                    Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue
+                    Baixar $u $f
+                    $Versao = (Get-Content -Raw -LiteralPath $f).Trim()
+                } catch { }
+                if ($Versao) { break }
+            }
+            if (-not $Versao) {
+                if ($env:LASTRO_RELEASES_URL) { throw "nao consegui ler $($UrlsLatest -join ' nem '); use -Versao" }
                 $r = Invoke-RestMethod -UseBasicParsing -Uri $UrlApi -Headers @{ 'User-Agent' = 'lastro-instalar' }
                 $Versao = $r.tag_name
             }
@@ -207,13 +217,16 @@ function Invoke-LastroInstalador {
         }
 
         # --- pacote ------------------------------------------------------------------
-        $nome = "lastro-$Versao-windows-$arq-setup.exe"
+        # o nome leva o Alpha (Lastro-Alpha-0.0-58-...), nao o numero da versao: procura na lista assinada
+        $nome = $null
         $esperado = $null
         foreach ($linha in Get-Content -LiteralPath $sums) {
             $c = $linha -split '\s+', 2
-            if ($c.Count -eq 2 -and $c[1].TrimStart('*').Trim() -eq $nome) { $esperado = $c[0].ToLowerInvariant() }
+            if ($c.Count -ne 2) { continue }
+            $n = $c[1].TrimStart('*').Trim()
+            if ($n -match "^Lastro-Alpha-[0-9A-Za-z.-]+-windows-$arq-setup\.exe$") { $nome = $n; $esperado = $c[0].ToLowerInvariant() }
         }
-        if (-not $esperado) { throw "a versao $Versao nao tem $nome (veja $UrlRel)" }
+        if (-not $esperado) { throw "a versao $Versao nao tem o instalador do Lastro (Lastro-Alpha-<NN>-windows-$arq-setup.exe; veja $UrlRel)" }
         $exe = Join-Path $tmp $nome
         Msg "baixando $nome"
         Baixar "$UrlRel/$nome" $exe

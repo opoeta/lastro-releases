@@ -87,7 +87,7 @@ No Windows:
 
 ```powershell
 minisign -Vm SHA256SUMS -P RWQ1qQNouTcGMygbgOiz4Aj/zyqbYsAAAJLXUE5M5afWrHOZhi+VUlrQ
-(Get-FileHash .\lastro-0.2.0-windows-x86_64-setup.exe -Algorithm SHA256).Hash   # compare com a linha em SHA256SUMS
+(Get-FileHash .\Lastro-Alpha-0.0-58-windows-x86_64-setup.exe -Algorithm SHA256).Hash   # compare com a linha em SHA256SUMS
 ```
 
 A primeira linha tem de dizer `Signature and comment signature verified`; a segunda, `OK` para o
@@ -100,8 +100,9 @@ arquivo baixado. Se qualquer uma falhar, não instale.
 | `lastro_<versão>-1_amd64.deb` | Debian, Ubuntu e derivados |
 | `lastro-<versão>-1.x86_64.rpm` | Fedora, RHEL, Rocky, Alma (EL9 ou mais novo), openSUSE |
 | `lastro-<versão>-linux-x86_64.tar.gz` | qualquer Linux x86_64 (instala em `~/.local`) |
-| `lastro-<versão>-macos-universal.dmg` | macOS (Apple Silicon e Intel) |
-| `lastro-<versão>-windows-x86_64-setup.exe` | Windows 10/11 (instalador) |
-| `lastro-<versão>-windows-x86_64.zip` | Windows (portátil) |
+| `Lastro-<versão>-macos-universal.dmg` | macOS (Apple Silicon e Intel) |
+| `Lastro-Alpha-<NN>-windows-x86_64-setup.exe` | Windows 10/11 (instalador) |
+| `Lastro-V2-Alpha-<NN>-windows-x86_64-setup.exe` | versão ponte: atualiza a instalação de antes da troca de nome |
+| `Lastro-V2-Alpha-<NN>-windows-x86_64.zip` | Windows (portátil) |
 | `SHA256SUMS`, `SHA256SUMS.minisig` | somas e assinatura |
 | `instalar.sh`, `instalar.ps1` | os scripts de instalação desta versão |
